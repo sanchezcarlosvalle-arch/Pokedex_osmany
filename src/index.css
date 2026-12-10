@@ -1,0 +1,39 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Outfit", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+
+  /* Paleta PokéAtlas: Carmesí, Pizarra Fría y Nieve */
+  --color-crimson: #E11D48;
+  --color-crimson-dark: #BE123C;
+  --color-crimson-soft: #FFF1F2;
+  --color-crimson-border: #FECDD3;
+
+  --color-ink-primary: #0F172A;
+  --color-ink-secondary: #334155;
+  --color-ink-muted: #64748B;
+
+  --color-canvas: #F3F6FA;
+  --color-surface: #FFFFFF;
+  --color-surface-alt: #F8FAFC;
+  --color-line: #E2E8F0;
+  --color-line-soft: #EEF2F6;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+    height: 100%;
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--color-canvas);
+    color: var(--color-ink-primary);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+}

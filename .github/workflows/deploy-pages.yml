@@ -1,0 +1,54 @@
+name: Publicar PokéAtlas en GitHub Pages
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+env:
+  DEPLOY_BASE_URL: ${{ vars.DEPLOY_BASE_URL || format('/{0}/', github.event.repository.name) }}
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: true
+
+jobs:
+  build:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Instalar paquetes
+        run: npm ci
+
+      - name: Generar build de producción
+        run: npm run build
+
+      - name: Crear fallback 404 para SPA
+        run: cp ./dist/index.html ./dist/404.html
+
+      - name: Preparar GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Subir artefacto estático
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: './dist'
+
+      - name: Desplegar sitio
+        id: deployment
+        uses: actions/deploy-pages@v4
