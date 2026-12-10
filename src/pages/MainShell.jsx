@@ -1,15 +1,13 @@
 import { Outlet } from 'react-router';
 import Navbar from '../components/Navbar';
-import SiteFooter from '../components/SiteFooter';
 
 const MainShell = () => {
   return (
-    <div className="flex min-h-screen flex-col bg-canvas text-ink-primary">
+    <div className="min-h-screen bg-canvas text-ink-primary lg:pl-64">
       <Navbar />
-      <main className="flex-1">
+      <main className="min-h-screen">
         <Outlet />
       </main>
-      <SiteFooter />
     </div>
   );
 };

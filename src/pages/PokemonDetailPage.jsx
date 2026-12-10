@@ -4,6 +4,7 @@ import {
   FiArrowLeft,
   FiArrowRight,
   FiHeart,
+  FiSearch,
   FiStar,
   FiVolume2,
 } from 'react-icons/fi';
@@ -21,6 +22,8 @@ const PokemonDetailPage = () => {
   const { id } = useParams();
   const { apiClient, isFavorite, toggleFavorite } = usePokedex();
   const [showShiny, setShowShiny] = useState(false);
+  const [activeTab, setActiveTab] = useState('stats');
+  const [moveQuery, setMoveQuery] = useState('');
   const soundRef = useRef(null);
 
   const normalizedId = String(id ?? '').trim().toLowerCase();
@@ -41,6 +44,9 @@ const PokemonDetailPage = () => {
       .then(({ pokemon, lore }) => {
         if (active) {
           setProfileState({ loadedId: normalizedId, pokemon, lore, errorMessage: null });
+          setActiveTab('stats');
+          setMoveQuery('');
+          setShowShiny(false);
         }
       })
       .catch(() => {
@@ -64,7 +70,7 @@ const PokemonDetailPage = () => {
 
   if (loading) {
     return (
-      <section className="mx-auto max-w-5xl px-4 py-12 sm:px-6">
+      <section className="mx-auto max-w-5xl px-4 py-12 sm:px-6 lg:px-8">
         <LoadingSpinner message={`Cargando ficha #${id}...`} />
       </section>
     );
@@ -95,18 +101,22 @@ const PokemonDetailPage = () => {
   const mainType = getTypeMeta(typeKeys[0]);
   const statList = pokemon.stats ?? [];
   const statSum = statList.reduce((acc, s) => acc + (s?.base_stat ?? 0), 0);
+  const statAvg = statList.length ? Math.round(statSum / statList.length) : 0;
   const audioSrc = pokemon.cries?.latest || pokemon.cries?.legacy || '';
 
   const miniSprites = [
     { caption: 'Frontal', src: pokemon.sprites?.front_default },
     { caption: 'Posterior', src: pokemon.sprites?.back_default },
-    { caption: 'Shiny', src: pokemon.sprites?.front_shiny },
-    { caption: 'Shiny Post.', src: pokemon.sprites?.back_shiny },
+    { caption: 'Shiny Frontal', src: pokemon.sprites?.front_shiny },
+    { caption: 'Shiny Posterior', src: pokemon.sprites?.back_shiny },
   ].filter((item) => Boolean(item.src));
 
   const abilityList = pokemon.abilities ?? [];
-  const sampleMoves = pokemon.moves?.slice(0, 12) ?? [];
-  const extraMovesCount = Math.max(0, (pokemon.moves?.length ?? 0) - sampleMoves.length);
+  const allMoves = pokemon.moves ?? [];
+  const cleanedMoveQuery = moveQuery.trim().toLowerCase();
+  const visibleMoves = cleanedMoveQuery
+    ? allMoves.filter((m) => m.move?.name?.toLowerCase().includes(cleanedMoveQuery))
+    : allMoves.slice(0, 36);
 
   const handlePlaySound = () => {
     if (!audioSrc) return;
@@ -124,12 +134,19 @@ const PokemonDetailPage = () => {
   const previousId = pokemon.id > 1 ? pokemon.id - 1 : null;
   const followingId = pokemon.id + 1;
 
+  const tabs = [
+    { id: 'stats', label: 'Resumen y Estadísticas' },
+    { id: 'abilities', label: 'Habilidades y Sprites' },
+    { id: 'moves', label: `Movimientos (${allMoves.length})` },
+  ];
+
   return (
-    <section className="mx-auto max-w-5xl px-4 py-7 sm:px-6">
+    <section className="mx-auto max-w-5xl px-4 py-7 sm:px-6 lg:px-8">
+      {/* Navegación superior */}
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <Link
           to="/"
-          className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-4 py-1.5 text-xs font-semibold text-ink-secondary shadow-xs transition-colors hover:border-crimson/40 hover:text-crimson"
+          className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-surface px-3.5 py-2 text-xs font-semibold text-ink-secondary shadow-xs transition-colors hover:border-crimson/40 hover:text-crimson"
         >
           <FiArrowLeft size={14} />
           <span>Volver al explorador</span>
@@ -139,25 +156,21 @@ const PokemonDetailPage = () => {
           {previousId ? (
             <Link
               to={`/pokemon/${previousId}`}
-              className="inline-flex items-center gap-1 rounded-full border border-line bg-surface px-3 py-1.5 font-mono text-xs font-semibold text-ink-secondary hover:border-crimson/40 hover:text-crimson"
+              className="inline-flex items-center gap-1 rounded-xl border border-line bg-surface px-3 py-2 font-mono text-xs font-semibold text-ink-secondary hover:border-crimson/40 hover:text-crimson"
             >
               <FiArrowLeft size={13} />
               <span>{formatCatalogNumber(previousId)}</span>
             </Link>
           ) : (
-            <span className="inline-flex items-center gap-1 rounded-full border border-line-soft bg-surface-alt px-3 py-1.5 font-mono text-xs text-ink-muted/40">
+            <span className="inline-flex items-center gap-1 rounded-xl border border-line-soft bg-surface-alt px-3 py-2 font-mono text-xs text-ink-muted/40">
               <FiArrowLeft size={13} />
               <span>#0000</span>
             </span>
           )}
 
-          <span className="px-2 font-mono text-xs font-bold text-ink-primary">
-            {formatCatalogNumber(pokemon.id)}
-          </span>
-
           <Link
             to={`/pokemon/${followingId}`}
-            className="inline-flex items-center gap-1 rounded-full border border-line bg-surface px-3 py-1.5 font-mono text-xs font-semibold text-ink-secondary hover:border-crimson/40 hover:text-crimson"
+            className="inline-flex items-center gap-1 rounded-xl border border-line bg-surface px-3 py-2 font-mono text-xs font-semibold text-ink-secondary hover:border-crimson/40 hover:text-crimson"
           >
             <span>{formatCatalogNumber(followingId)}</span>
             <FiArrowRight size={13} />
@@ -165,242 +178,316 @@ const PokemonDetailPage = () => {
         </div>
       </div>
 
+      {/* Hero Banner horizontal */}
       <article className="overflow-hidden rounded-3xl border border-line bg-surface shadow-sm">
-        <div className="grid grid-cols-1 lg:grid-cols-12">
-          {/* Panel visual del Pokémon */}
-          <div
-            className={`flex flex-col justify-between bg-gradient-to-br ${mainType.stage} p-6 lg:col-span-5 lg:border-r lg:border-line`}
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <span className="inline-block rounded-full bg-surface/90 px-3 py-0.5 font-mono text-xs font-bold text-ink-primary shadow-xs">
+        <div
+          className={`flex flex-col items-center gap-6 bg-gradient-to-br ${mainType.stage} p-6 sm:p-8 md:flex-row md:items-center`}
+        >
+          <div className="relative flex shrink-0 flex-col items-center">
+            <img
+              src={artworkSrc}
+              alt={capitalizeSlug(pokemon.name)}
+              className="size-48 object-contain drop-shadow-md sm:size-56"
+            />
+            <div className="mt-3 flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setShowShiny((prev) => !prev)}
+                aria-pressed={showShiny}
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold shadow-xs transition-colors cursor-pointer ${
+                  showShiny
+                    ? 'border-amber-400 bg-amber-400 text-ink-primary'
+                    : 'border-line bg-surface text-ink-secondary hover:border-amber-300'
+                }`}
+              >
+                <FiStar size={12} className={showShiny ? 'fill-current' : ''} />
+                <span>{showShiny ? 'Shiny activo' : 'Ver Shiny'}</span>
+              </button>
+              {audioSrc && (
+                <button
+                  type="button"
+                  onClick={handlePlaySound}
+                  title="Escuchar grito"
+                  aria-label="Reproducir sonido del Pokémon"
+                  className="inline-flex items-center gap-1 rounded-full border border-line bg-surface px-3 py-1 text-xs font-semibold text-ink-secondary shadow-xs transition-colors hover:border-crimson/40 hover:text-crimson cursor-pointer"
+                >
+                  <FiVolume2 size={13} />
+                  <span>Sonido</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="flex-1 text-center md:text-left">
+            <div className="flex flex-wrap items-center justify-center gap-2 md:justify-between">
+              <div className="flex flex-wrap items-center justify-center gap-2 md:justify-start">
+                <span className="rounded-full bg-surface/90 px-3 py-0.5 font-mono text-xs font-bold text-ink-primary shadow-xs">
                   {formatCatalogNumber(pokemon.id)}
                 </span>
                 {lore?.category && (
-                  <p className="mt-1.5 text-xs font-medium text-ink-secondary">{lore.category}</p>
+                  <span className="text-xs font-semibold text-ink-secondary">{lore.category}</span>
                 )}
               </div>
 
-              <div className="flex items-center gap-1.5">
-                {audioSrc && (
-                  <button
-                    type="button"
-                    onClick={handlePlaySound}
-                    title="Escuchar grito"
-                    aria-label="Reproducir sonido del Pokémon"
-                    className="flex size-8 items-center justify-center rounded-full border border-line bg-surface text-ink-secondary shadow-xs transition-colors hover:border-crimson/40 hover:text-crimson cursor-pointer"
-                  >
-                    <FiVolume2 size={15} />
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setShowShiny((prev) => !prev)}
-                  aria-pressed={showShiny}
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold shadow-xs transition-colors cursor-pointer ${
-                    showShiny
-                      ? 'border-amber-400 bg-amber-400 text-ink-primary'
-                      : 'border-line bg-surface text-ink-secondary hover:border-amber-300'
-                  }`}
-                >
-                  <FiStar size={12} className={showShiny ? 'fill-current' : ''} />
-                  <span>{showShiny ? 'Shiny' : 'Normal'}</span>
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => toggleFavorite(pokemon.id)}
+                className={`inline-flex items-center gap-1.5 rounded-full border px-4 py-1.5 text-xs font-bold shadow-xs transition-colors cursor-pointer ${
+                  saved
+                    ? 'border-crimson bg-crimson text-white hover:bg-crimson-dark'
+                    : 'border-line bg-surface text-ink-primary hover:border-crimson/40 hover:text-crimson'
+                }`}
+              >
+                <FiHeart size={13} className={saved ? 'fill-current' : ''} />
+                <span>{saved ? 'Guardado en Favoritos' : 'Guardar Favorito'}</span>
+              </button>
             </div>
 
-            <div className="my-7 flex items-center justify-center">
-              <img
-                src={artworkSrc}
-                alt={capitalizeSlug(pokemon.name)}
-                className="size-56 object-contain drop-shadow-sm sm:size-64"
-              />
-            </div>
+            <h1 className="mt-3 text-3xl font-extrabold tracking-tight text-ink-primary sm:text-4xl">
+              {capitalizeSlug(pokemon.name)}
+            </h1>
 
-            {miniSprites.length > 0 && (
-              <div className="grid grid-cols-4 gap-2">
-                {miniSprites.map((sprite) => (
-                  <div
-                    key={sprite.caption}
-                    className="flex flex-col items-center rounded-xl border border-white/70 bg-surface/75 p-2 backdrop-blur-xs"
-                  >
-                    <img
-                      src={sprite.src}
-                      alt={`${pokemon.name} ${sprite.caption}`}
-                      className="size-11 object-contain"
-                    />
-                    <span className="mt-0.5 text-[10px] font-medium text-ink-muted">
-                      {sprite.caption}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* Ficha técnica y estadísticas */}
-          <div className="flex flex-col justify-between gap-6 p-6 sm:p-8 lg:col-span-7">
-            <div>
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <h1 className="text-3xl font-extrabold tracking-tight text-ink-primary sm:text-4xl">
-                    {capitalizeSlug(pokemon.name)}
-                  </h1>
-                  <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-                    {typeKeys.map((typeKey) => {
-                      const meta = getTypeMeta(typeKey);
-                      return (
-                        <span
-                          key={typeKey}
-                          className={`rounded-full border px-3 py-0.5 text-xs font-semibold ${meta.badge}`}
-                        >
-                          {meta.label}
-                        </span>
-                      );
-                    })}
-                    {(lore?.isLegendary || lore?.isMythical) && (
-                      <span className="rounded-full border border-amber-200 bg-amber-50 px-3 py-0.5 text-xs font-semibold text-amber-800">
-                        {lore.isMythical ? 'Singular' : 'Legendario'}
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => toggleFavorite(pokemon.id)}
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-semibold transition-colors cursor-pointer ${
-                    saved
-                      ? 'border-crimson bg-crimson text-white hover:bg-crimson-dark'
-                      : 'border-line bg-surface text-ink-primary hover:border-crimson/40 hover:text-crimson'
-                  }`}
-                >
-                  <FiHeart size={14} className={saved ? 'fill-current' : ''} />
-                  <span>{saved ? 'En Favoritos' : 'Favorito'}</span>
-                </button>
-              </div>
-
-              {lore?.description && (
-                <p className="mt-4 rounded-xl border border-line-soft bg-surface-alt p-3.5 text-sm leading-relaxed text-ink-secondary">
-                  {lore.description}
-                </p>
-              )}
-
-              <div className="mt-5 grid grid-cols-3 gap-3">
-                <div className="rounded-xl border border-line-soft bg-surface-alt p-3 text-center">
-                  <span className="block text-[11px] font-medium text-ink-muted">Altura</span>
-                  <span className="mt-0.5 block font-mono text-sm font-bold text-ink-primary">
-                    {((pokemon.height ?? 0) / 10).toFixed(1)} m
-                  </span>
-                </div>
-                <div className="rounded-xl border border-line-soft bg-surface-alt p-3 text-center">
-                  <span className="block text-[11px] font-medium text-ink-muted">Peso</span>
-                  <span className="mt-0.5 block font-mono text-sm font-bold text-ink-primary">
-                    {((pokemon.weight ?? 0) / 10).toFixed(1)} kg
-                  </span>
-                </div>
-                <div className="rounded-xl border border-line-soft bg-surface-alt p-3 text-center">
-                  <span className="block text-[11px] font-medium text-ink-muted">Exp. Base</span>
-                  <span className="mt-0.5 block font-mono text-sm font-bold text-ink-primary">
-                    {pokemon.base_experience ?? '—'} XP
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {/* Habilidades */}
-            <div>
-              <h2 className="text-xs font-bold tracking-wider text-ink-muted uppercase">
-                Habilidades
-              </h2>
-              <div className="mt-2.5 flex flex-wrap gap-2">
-                {abilityList.map((entry) => (
+            <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5 md:justify-start">
+              {typeKeys.map((typeKey) => {
+                const meta = getTypeMeta(typeKey);
+                return (
                   <span
-                    key={entry.ability?.name}
-                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${
-                      entry.is_hidden
-                        ? 'border-crimson-border bg-crimson-soft text-crimson-dark'
-                        : 'border-line bg-surface-alt text-ink-secondary'
-                    }`}
+                    key={typeKey}
+                    className={`rounded-full border px-3 py-0.5 text-xs font-semibold ${meta.badge}`}
                   >
-                    <span>{capitalizeSlug(entry.ability?.name)}</span>
-                    {entry.is_hidden && (
-                      <span className="font-mono text-[10px] uppercase">Oculta</span>
-                    )}
+                    {meta.label}
                   </span>
-                ))}
-              </div>
+                );
+              })}
+              {(lore?.isLegendary || lore?.isMythical) && (
+                <span className="rounded-full border border-amber-300 bg-amber-50 px-3 py-0.5 text-xs font-bold text-amber-800">
+                  {lore.isMythical ? 'Singular' : 'Legendario'}
+                </span>
+              )}
             </div>
 
-            {/* Estadísticas base */}
-            <div>
-              <div className="flex items-center justify-between">
-                <h2 className="text-xs font-bold tracking-wider text-ink-muted uppercase">
-                  Estadísticas Base
-                </h2>
-                <span className="rounded-full bg-surface-alt px-2.5 py-0.5 font-mono text-xs font-bold text-ink-primary">
-                  Total: {statSum}
+            <div className="mt-5 grid grid-cols-3 gap-2.5">
+              <div className="rounded-xl border border-white/70 bg-surface/80 p-2.5 text-center backdrop-blur-xs">
+                <span className="block text-[11px] font-medium text-ink-muted">Altura</span>
+                <span className="font-mono text-sm font-bold text-ink-primary">
+                  {((pokemon.height ?? 0) / 10).toFixed(1)} m
                 </span>
               </div>
-
-              <div className="mt-3 space-y-2.5">
-                {statList.map((entry) => {
-                  const statKey = entry.stat?.name;
-                  const meta = STAT_CONFIG[statKey] ?? {
-                    label: statKey?.toUpperCase() ?? 'STAT',
-                    fullName: statKey ?? '',
-                    bar: 'bg-crimson',
-                  };
-                  const baseVal = entry.base_stat ?? 0;
-                  const widthPct = Math.min(100, Math.round((baseVal / 255) * 100));
-
-                  return (
-                    <div key={statKey} className="grid grid-cols-12 items-center gap-3">
-                      <span
-                        title={meta.fullName}
-                        className="col-span-2 font-mono text-xs font-semibold text-ink-muted"
-                      >
-                        {meta.label}
-                      </span>
-                      <span className="col-span-2 text-right font-mono text-xs font-bold text-ink-primary">
-                        {String(baseVal).padStart(3, '0')}
-                      </span>
-                      <div className="col-span-8 h-2 overflow-hidden rounded-full bg-line-soft">
-                        <div
-                          className={`h-full rounded-full ${meta.bar}`}
-                          style={{ width: `${widthPct}%` }}
-                        />
-                      </div>
-                    </div>
-                  );
-                })}
+              <div className="rounded-xl border border-white/70 bg-surface/80 p-2.5 text-center backdrop-blur-xs">
+                <span className="block text-[11px] font-medium text-ink-muted">Peso</span>
+                <span className="font-mono text-sm font-bold text-ink-primary">
+                  {((pokemon.weight ?? 0) / 10).toFixed(1)} kg
+                </span>
+              </div>
+              <div className="rounded-xl border border-white/70 bg-surface/80 p-2.5 text-center backdrop-blur-xs">
+                <span className="block text-[11px] font-medium text-ink-muted">Exp. Base</span>
+                <span className="font-mono text-sm font-bold text-ink-primary">
+                  {pokemon.base_experience ?? '—'} XP
+                </span>
               </div>
             </div>
+          </div>
+        </div>
 
-            {/* Movimientos */}
-            {sampleMoves.length > 0 && (
+        {/* Pestañas interactivas */}
+        <div
+          className="flex flex-wrap gap-1 border-b border-line bg-surface-alt px-4 pt-3 sm:px-8"
+          role="tablist"
+        >
+          {tabs.map((tab) => {
+            const isCurrent = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={isCurrent}
+                onClick={() => setActiveTab(tab.id)}
+                className={`rounded-t-xl px-4 py-2.5 text-xs font-bold transition-colors cursor-pointer ${
+                  isCurrent
+                    ? 'border-t border-x border-line bg-surface text-crimson -mb-px'
+                    : 'text-ink-muted hover:text-ink-primary'
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Contenido de la pestaña activa */}
+        <div className="p-6 sm:p-8">
+          {activeTab === 'stats' && (
+            <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
+              <div className="lg:col-span-5">
+                <h2 className="text-xs font-bold tracking-wider text-ink-muted uppercase">
+                  Descripción Pokédex
+                </h2>
+                <p className="mt-2.5 rounded-2xl border border-line-soft bg-surface-alt p-4 text-sm leading-relaxed text-ink-secondary">
+                  {lore?.description || 'Sin descripción disponible en español para esta especie.'}
+                </p>
+
+                <div className="mt-4 grid grid-cols-2 gap-3">
+                  <div className="rounded-xl border border-line-soft bg-surface-alt p-3.5">
+                    <span className="block text-[11px] font-medium text-ink-muted">
+                      Total de Stats
+                    </span>
+                    <span className="mt-0.5 block font-mono text-xl font-extrabold text-ink-primary">
+                      {statSum}
+                    </span>
+                  </div>
+                  <div className="rounded-xl border border-line-soft bg-surface-alt p-3.5">
+                    <span className="block text-[11px] font-medium text-ink-muted">
+                      Promedio Base
+                    </span>
+                    <span className="mt-0.5 block font-mono text-xl font-extrabold text-crimson">
+                      {statAvg}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="lg:col-span-7">
+                <h2 className="text-xs font-bold tracking-wider text-ink-muted uppercase">
+                  Desglose de Estadísticas Base
+                </h2>
+                <div className="mt-3.5 space-y-3">
+                  {statList.map((entry) => {
+                    const statKey = entry.stat?.name;
+                    const meta = STAT_CONFIG[statKey] ?? {
+                      label: statKey?.toUpperCase() ?? 'STAT',
+                      fullName: statKey ?? '',
+                      bar: 'bg-crimson',
+                    };
+                    const baseVal = entry.base_stat ?? 0;
+                    const widthPct = Math.min(100, Math.round((baseVal / 255) * 100));
+
+                    return (
+                      <div key={statKey} className="grid grid-cols-12 items-center gap-3">
+                        <span
+                          title={meta.fullName}
+                          className="col-span-3 text-xs font-semibold text-ink-secondary sm:col-span-3"
+                        >
+                          {meta.fullName}
+                        </span>
+                        <span className="col-span-2 text-right font-mono text-xs font-bold text-ink-primary">
+                          {baseVal}
+                        </span>
+                        <div className="col-span-7 h-2.5 overflow-hidden rounded-full bg-line-soft">
+                          <div
+                            className={`h-full rounded-full transition-all duration-300 ${meta.bar}`}
+                            style={{ width: `${widthPct}%` }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'abilities' && (
+            <div className="space-y-7">
               <div>
                 <h2 className="text-xs font-bold tracking-wider text-ink-muted uppercase">
-                  Movimientos
+                  Habilidades Disponibles
                 </h2>
-                <div className="mt-2.5 flex flex-wrap gap-1.5">
-                  {sampleMoves.map((entry) => (
+                <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {abilityList.map((entry) => (
+                    <div
+                      key={entry.ability?.name}
+                      className={`rounded-xl border p-4 ${
+                        entry.is_hidden
+                          ? 'border-crimson-border bg-crimson-soft/60'
+                          : 'border-line bg-surface-alt'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-sm font-bold text-ink-primary">
+                          {capitalizeSlug(entry.ability?.name)}
+                        </span>
+                        {entry.is_hidden && (
+                          <span className="rounded-full bg-crimson px-2 py-0.5 font-mono text-[10px] font-bold text-white uppercase">
+                            Oculta
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-1 font-mono text-[11px] text-ink-muted">
+                        Ranura #{entry.slot}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {miniSprites.length > 0 && (
+                <div>
+                  <h2 className="text-xs font-bold tracking-wider text-ink-muted uppercase">
+                    Galería de Sprites
+                  </h2>
+                  <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                    {miniSprites.map((sprite) => (
+                      <div
+                        key={sprite.caption}
+                        className="flex flex-col items-center rounded-2xl border border-line bg-surface-alt p-4"
+                      >
+                        <img
+                          src={sprite.src}
+                          alt={`${pokemon.name} ${sprite.caption}`}
+                          className="size-20 object-contain"
+                        />
+                        <span className="mt-2 text-xs font-semibold text-ink-secondary">
+                          {sprite.caption}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {activeTab === 'moves' && (
+            <div>
+              <div className="mb-4 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+                <p className="text-xs text-ink-muted">
+                  Mostrando {visibleMoves.length} de {allMoves.length} movimientos aprendibles.
+                </p>
+                <div className="relative w-full sm:w-64">
+                  <FiSearch
+                    size={13}
+                    className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-ink-muted"
+                  />
+                  <input
+                    type="search"
+                    value={moveQuery}
+                    onChange={(e) => setMoveQuery(e.target.value)}
+                    placeholder="Buscar movimiento..."
+                    aria-label="Filtrar movimientos"
+                    className="w-full rounded-xl border border-line bg-surface-alt py-1.5 pr-3 pl-8 text-xs text-ink-primary placeholder:text-ink-muted focus:border-crimson focus:bg-surface focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              {visibleMoves.length === 0 ? (
+                <p className="rounded-xl border border-line-soft bg-surface-alt p-6 text-center text-xs text-ink-muted">
+                  No se encontraron movimientos con &ldquo;{moveQuery}&rdquo;.
+                </p>
+              ) : (
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
+                  {visibleMoves.map((entry) => (
                     <span
                       key={entry.move?.name}
-                      className="rounded-lg border border-line-soft bg-surface-alt px-2.5 py-1 text-xs font-medium text-ink-secondary"
+                      className="rounded-xl border border-line-soft bg-surface-alt px-3 py-2 text-xs font-semibold text-ink-secondary"
                     >
                       {capitalizeSlug(entry.move?.name)}
                     </span>
                   ))}
-                  {extraMovesCount > 0 && (
-                    <span className="px-2 py-1 font-mono text-xs font-medium text-ink-muted">
-                      +{extraMovesCount} más
-                    </span>
-                  )}
                 </div>
-              </div>
-            )}
-          </div>
+              )}
+            </div>
+          )}
         </div>
       </article>
     </section>

@@ -1,5 +1,5 @@
 import { Link } from 'react-router';
-import { FiArrowRight, FiHeart } from 'react-icons/fi';
+import { FiArrowUpRight, FiHeart } from 'react-icons/fi';
 import { usePokedex } from '../../context/PokedexContext';
 import {
   capitalizeSlug,
@@ -16,57 +16,63 @@ const PokemonTile = ({ entry }) => {
   const primaryType = getTypeMeta(typeKeys[0]);
   const spriteUrl = resolvePokemonImage(entry);
 
-  const hpVal = readBaseStat(entry, 'hp');
-  const atkVal = readBaseStat(entry, 'attack');
-  const spdVal = readBaseStat(entry, 'speed');
+  const quickStats = [
+    { label: 'PS', value: readBaseStat(entry, 'hp'), bar: 'bg-emerald-500' },
+    { label: 'ATQ', value: readBaseStat(entry, 'attack'), bar: 'bg-rose-500' },
+    { label: 'VEL', value: readBaseStat(entry, 'speed'), bar: 'bg-cyan-500' },
+  ];
 
   return (
-    <article className="group flex flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md">
-      <div
-        className={`relative flex flex-col items-center bg-gradient-to-br ${primaryType.stage} px-4 pt-3.5 pb-4`}
+    <article className="group flex overflow-hidden rounded-2xl border border-line bg-surface shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-crimson/30 hover:shadow-md">
+      {/* Zona izquierda con arte del Pokémon */}
+      <Link
+        to={`/pokemon/${entry?.id}`}
+        className={`relative flex w-32 shrink-0 flex-col items-center justify-center bg-gradient-to-br ${primaryType.stage} p-3 sm:w-36`}
       >
-        <div className="flex w-full items-center justify-between">
-          <span className="rounded-full bg-surface/85 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-ink-secondary backdrop-blur-xs">
-            {formatCatalogNumber(entry?.id)}
-          </span>
-          <button
-            type="button"
-            onClick={() => toggleFavorite(entry?.id)}
-            aria-label={saved ? 'Quitar de Favoritos' : 'Añadir a Favoritos'}
-            title={saved ? 'En Favoritos' : 'Añadir a Favoritos'}
-            className={`flex size-8 items-center justify-center rounded-full border transition-colors cursor-pointer ${
-              saved
-                ? 'border-crimson-border bg-crimson text-white'
-                : 'border-line bg-surface/90 text-ink-muted hover:border-crimson/40 hover:text-crimson'
-            }`}
-          >
-            <FiHeart size={14} className={saved ? 'fill-current' : ''} />
-          </button>
-        </div>
+        <span className="absolute top-2.5 left-2.5 rounded-md bg-surface/85 px-1.5 py-0.5 font-mono text-[10px] font-bold text-ink-secondary">
+          {formatCatalogNumber(entry?.id)}
+        </span>
+        <img
+          src={spriteUrl}
+          alt={capitalizeSlug(entry?.name)}
+          loading="lazy"
+          className="mt-3 size-24 object-contain transition-transform duration-200 group-hover:scale-110"
+        />
+      </Link>
 
-        <Link to={`/pokemon/${entry?.id}`} className="mt-2 block">
-          <img
-            src={spriteUrl}
-            alt={capitalizeSlug(entry?.name)}
-            loading="lazy"
-            className="size-28 object-contain transition-transform duration-200 group-hover:scale-105"
-          />
-        </Link>
-      </div>
-
-      <div className="flex flex-1 flex-col justify-between gap-3.5 p-4">
+      {/* Zona derecha con metadatos y mini barras */}
+      <div className="flex min-w-0 flex-1 flex-col justify-between p-3.5">
         <div>
-          <h2 className="text-lg font-bold tracking-tight text-ink-primary">
-            {capitalizeSlug(entry?.name)}
-          </h2>
+          <div className="flex items-start justify-between gap-2">
+            <Link
+              to={`/pokemon/${entry?.id}`}
+              className="truncate text-base font-extrabold tracking-tight text-ink-primary transition-colors group-hover:text-crimson"
+            >
+              {capitalizeSlug(entry?.name)}
+            </Link>
 
-          <div className="mt-2 flex flex-wrap gap-1.5">
+            <button
+              type="button"
+              onClick={() => toggleFavorite(entry?.id)}
+              aria-label={saved ? 'Quitar de Favoritos' : 'Añadir a Favoritos'}
+              title={saved ? 'En Favoritos' : 'Añadir a Favoritos'}
+              className={`flex size-7 shrink-0 items-center justify-center rounded-lg border transition-colors cursor-pointer ${
+                saved
+                  ? 'border-crimson bg-crimson text-white'
+                  : 'border-line bg-surface-alt text-ink-muted hover:border-crimson/40 hover:text-crimson'
+              }`}
+            >
+              <FiHeart size={13} className={saved ? 'fill-current' : ''} />
+            </button>
+          </div>
+
+          <div className="mt-1.5 flex flex-wrap gap-1">
             {typeKeys.map((typeKey) => {
               const meta = getTypeMeta(typeKey);
               return (
                 <span
                   key={typeKey}
-                  className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${meta.badge}`}
+                  className={`rounded-md border px-2 py-0.5 text-[10px] font-semibold ${meta.badge}`}
                 >
                   {meta.label}
                 </span>
@@ -75,34 +81,34 @@ const PokemonTile = ({ entry }) => {
           </div>
         </div>
 
-        <div className="grid grid-cols-3 gap-2 rounded-xl bg-surface-alt p-2 text-center">
-          <div>
-            <span className="block font-mono text-[10px] font-medium text-ink-muted uppercase">
-              PS
-            </span>
-            <span className="font-mono text-xs font-bold text-ink-primary">{hpVal}</span>
-          </div>
-          <div>
-            <span className="block font-mono text-[10px] font-medium text-ink-muted uppercase">
-              ATQ
-            </span>
-            <span className="font-mono text-xs font-bold text-ink-primary">{atkVal}</span>
-          </div>
-          <div>
-            <span className="block font-mono text-[10px] font-medium text-ink-muted uppercase">
-              VEL
-            </span>
-            <span className="font-mono text-xs font-bold text-ink-primary">{spdVal}</span>
-          </div>
+        <div className="mt-3 space-y-1.5">
+          {quickStats.map((stat) => (
+            <div key={stat.label} className="flex items-center gap-2">
+              <span className="w-7 font-mono text-[10px] font-semibold text-ink-muted">
+                {stat.label}
+              </span>
+              <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-line-soft">
+                <div
+                  className={`h-full rounded-full ${stat.bar}`}
+                  style={{ width: `${Math.min(100, Math.round((stat.value / 180) * 100))}%` }}
+                />
+              </div>
+              <span className="w-6 text-right font-mono text-[10px] font-bold text-ink-primary">
+                {stat.value}
+              </span>
+            </div>
+          ))}
         </div>
 
-        <Link
-          to={`/pokemon/${entry?.id}`}
-          className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-ink-primary px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-crimson"
-        >
-          <span>Ver ficha</span>
-          <FiArrowRight size={13} />
-        </Link>
+        <div className="mt-3 flex justify-end">
+          <Link
+            to={`/pokemon/${entry?.id}`}
+            className="inline-flex items-center gap-1 text-xs font-bold text-ink-secondary transition-colors hover:text-crimson"
+          >
+            <span>Abrir ficha</span>
+            <FiArrowUpRight size={13} />
+          </Link>
+        </div>
       </div>
     </article>
   );
